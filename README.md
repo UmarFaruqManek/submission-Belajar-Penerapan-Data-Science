@@ -36,7 +36,7 @@ pip install -r requirements.txt
 *Business Dashboard* dibuat menggunakan **Google Looker Studio** untuk membantu pihak manajemen dan dosen wali Jaya Jaya Institut memantau performa siswa serta mengidentifikasi faktor risiko utama *dropout* secara visual (proporsi status siswa, tingkat *dropout* berdasarkan ketepatan pembayaran SPP, penerima beasiswa, program studi dengan *dropout* tertinggi, serta rasio kelulusan mata kuliah semester 1 & 2).
 
 - **Link Dashboard (Looker Studio):** https://datastudio.google.com/reporting/23c7c83c-6547-4c45-a736-c37f640dd727
-- **Screenshot Dashboard:** Dilampirkan pada berkas `username_dicoding-dashboard.png` (atau `dashboard.png` di repositori ini).
+- **Screenshot Dashboard:** Dilampirkan pada berkas `umarfaruqmanek-dashboard.png`.
 
 ## Menjalankan Sistem Machine Learning
 Prototype sistem *machine learning* dibangun menggunakan **Streamlit** (`app.py`) dengan model *Random Forest* (`model/dropout_model.joblib`) yang mendukung prediksi individu maupun prediksi massal via unggah CSV.
