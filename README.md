@@ -33,18 +33,10 @@ pip install -r requirements.txt
 ```
 
 ## Business Dashboard
-*Business Dashboard* dibuat untuk membantu pihak manajemen dan dosen wali Jaya Jaya Institut memantau performa siswa serta mengidentifikasi faktor risiko utama *dropout* secara visual (distribusi status siswa, tingkat *dropout* berdasarkan ketepatan pembayaran SPP, status penunggak/*debtor*, penerima beasiswa, serta performa akademik semester 1 & 2).
+*Business Dashboard* dibuat menggunakan **Google Looker Studio** untuk membantu pihak manajemen dan dosen wali Jaya Jaya Institut memantau performa siswa serta mengidentifikasi faktor risiko utama *dropout* secara visual (proporsi status siswa, tingkat *dropout* berdasarkan ketepatan pembayaran SPP, penerima beasiswa, program studi dengan *dropout* tertinggi, serta rasio kelulusan mata kuliah semester 1 & 2).
 
-- **Link / Akses Dashboard:** `[Sertakan link Looker Studio / Tableau Public Anda di sini, atau gunakan Metabase]`
-- **Kredensial Metabase (jika menggunakan Metabase & `metabase.db.mv.db`):**
-  - Email: `root@mail.com`
-  - Password: `root123`
-- **Screenshot Dashboard:** Dilampirkan pada berkas `username_dicoding-dashboard.png` (ganti `username_dicoding` dengan ID Dicoding Anda).
-
-> **Catatan:** Jalankan perintah berikut untuk mengekspor database Metabase jika menggunakan Docker container bernama `metabase`:
-> ```bash
-> docker cp metabase:/metabase.db/metabase.db.mv.db ./
-> ```
+- **Link Dashboard (Looker Studio):** https://datastudio.google.com/reporting/23c7c83c-6547-4c45-a736-c37f640dd727
+- **Screenshot Dashboard:** Dilampirkan pada berkas `username_dicoding-dashboard.png` (atau `dashboard.png` di repositori ini).
 
 ## Menjalankan Sistem Machine Learning
 Prototype sistem *machine learning* dibangun menggunakan **Streamlit** (`app.py`) dengan model *Random Forest* (`model/dropout_model.joblib`) yang mendukung prediksi individu maupun prediksi massal via unggah CSV.
@@ -55,7 +47,7 @@ streamlit run app.py
 ```
 
 **Link Streamlit Community Cloud:**
-- `[Sertakan link aplikasi Streamlit Community Cloud Anda di sini setelah deploy]`
+- https://submission-belajar-penerapan-data-science-mhj6a64gsyvrfcx5hlo7.streamlit.app/
 
 ## Conclusion
 Berdasarkan hasil analisis data (*EDA*) dan pemodelan *machine learning* pada 4.424 data siswa Jaya Jaya Institut, diperoleh kesimpulan utama sebagai berikut:
