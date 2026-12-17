@@ -76,7 +76,44 @@ def add_engineered_features(data: pd.DataFrame) -> pd.DataFrame:
 @st.cache_resource
 def load_artifact():
     model_path = Path(__file__).parent / "model" / "dropout_model.joblib"
-    return joblib.load(model_path)
+    try:
+        return joblib.load(model_path)
+    except Exception:
+        # Fallback if scikit-learn Cython pickle version differs from training env
+        from sklearn.ensemble import RandomForestClassifier
+        from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
+        from sklearn.model_selection import train_test_split
+
+        data_path = Path(__file__).parent / "data.csv"
+        df = pd.read_csv(data_path, sep=";")
+        df_feat = add_engineered_features(df)
+        X = df_feat.drop(columns=["Status"])
+        y = df_feat["Status"]
+        X_train, X_test, y_train, y_test = train_test_split(
+            X, y, test_size=0.2, random_state=42, stratify=y
+        )
+        clf = RandomForestClassifier(
+            n_estimators=350,
+            max_depth=15,
+            min_samples_split=5,
+            class_weight="balanced",
+            random_state=42,
+            n_jobs=-1,
+        )
+        clf.fit(X_train, y_train)
+        y_pred = clf.predict(X_test)
+        y_proba = clf.predict_proba(X_test)
+        return {
+            "model": clf,
+            "feature_columns": list(X_train.columns),
+            "raw_columns": [c for c in df.columns if c != "Status"],
+            "classes": list(clf.classes_),
+            "test_accuracy": float(accuracy_score(y_test, y_pred)),
+            "test_f1_weighted": float(f1_score(y_test, y_pred, average="weighted")),
+            "test_roc_auc": float(
+                roc_auc_score(y_test, y_proba, multi_class="ovr", average="weighted")
+            ),
+        }
 
 
 @st.cache_data
