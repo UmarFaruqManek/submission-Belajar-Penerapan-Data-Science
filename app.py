@@ -77,43 +77,58 @@ def add_engineered_features(data: pd.DataFrame) -> pd.DataFrame:
 def load_artifact():
     model_path = Path(__file__).parent / "model" / "dropout_model.joblib"
     try:
-        return joblib.load(model_path)
+        art = joblib.load(model_path)
+        if art.get("task") == "binary":
+            return art
     except Exception:
-        # Fallback if scikit-learn Cython pickle version differs from training env
-        from sklearn.ensemble import RandomForestClassifier
-        from sklearn.metrics import accuracy_score, f1_score, roc_auc_score
-        from sklearn.model_selection import train_test_split
+        pass
 
-        data_path = Path(__file__).parent / "data.csv"
-        df = pd.read_csv(data_path, sep=";")
-        df_feat = add_engineered_features(df)
-        X = df_feat.drop(columns=["Status"])
-        y = df_feat["Status"]
-        X_train, X_test, y_train, y_test = train_test_split(
-            X, y, test_size=0.2, random_state=42, stratify=y
-        )
-        clf = RandomForestClassifier(
-            n_estimators=350,
-            max_depth=15,
-            min_samples_split=5,
-            class_weight="balanced",
-            random_state=42,
-            n_jobs=-1,
-        )
-        clf.fit(X_train, y_train)
-        y_pred = clf.predict(X_test)
-        y_proba = clf.predict_proba(X_test)
-        return {
-            "model": clf,
-            "feature_columns": list(X_train.columns),
-            "raw_columns": [c for c in df.columns if c != "Status"],
-            "classes": list(clf.classes_),
-            "test_accuracy": float(accuracy_score(y_test, y_pred)),
-            "test_f1_weighted": float(f1_score(y_test, y_pred, average="weighted")),
-            "test_roc_auc": float(
-                roc_auc_score(y_test, y_proba, multi_class="ovr", average="weighted")
-            ),
-        }
+    # Fallback if scikit-learn pickle version differs from training env
+    from sklearn.ensemble import RandomForestClassifier
+    from sklearn.metrics import (
+        accuracy_score,
+        f1_score,
+        precision_score,
+        recall_score,
+        roc_auc_score,
+    )
+    from sklearn.model_selection import train_test_split
+
+    data_path = Path(__file__).parent / "data.csv"
+    df = pd.read_csv(data_path, sep=";")
+    df_model = df[df["Status"].isin(["Dropout", "Graduate"])].copy()
+    df_model["Target"] = df_model["Status"].map({"Graduate": 0, "Dropout": 1})
+
+    df_feat = add_engineered_features(df_model)
+    X = df_feat.drop(columns=["Status", "Target"])
+    y = df_feat["Target"]
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42, stratify=y
+    )
+    clf = RandomForestClassifier(
+        n_estimators=250,
+        max_depth=15,
+        min_samples_split=5,
+        class_weight=None,
+        random_state=42,
+        n_jobs=-1,
+    )
+    clf.fit(X_train, y_train)
+    y_pred = clf.predict(X_test)
+    y_proba = clf.predict_proba(X_test)[:, 1]
+    return {
+        "model": clf,
+        "task": "binary",
+        "target_mapping": {0: "Graduate", 1: "Dropout"},
+        "feature_columns": list(X_train.columns),
+        "raw_columns": [c for c in df.columns if c != "Status"],
+        "classes": ["Graduate", "Dropout"],
+        "test_accuracy": float(accuracy_score(y_test, y_pred)),
+        "test_precision": float(precision_score(y_test, y_pred)),
+        "test_recall": float(recall_score(y_test, y_pred)),
+        "test_f1": float(f1_score(y_test, y_pred)),
+        "test_roc_auc": float(roc_auc_score(y_test, y_proba)),
+    }
 
 
 @st.cache_data
@@ -137,8 +152,8 @@ with st.sidebar:
     st.caption("Student Dropout Early Warning System")
     st.markdown("---")
     st.metric("Test Accuracy", f"{artifact.get('test_accuracy', 0)*100:.1f}%")
-    st.metric("F1-Score (Weighted)", f"{artifact.get('test_f1_weighted', 0)*100:.1f}%")
-    st.metric("ROC-AUC (OvR)", f"{artifact.get('test_roc_auc', 0)*100:.1f}%")
+    st.metric("F1-Score (Dropout)", f"{artifact.get('test_f1', 0)*100:.1f}%")
+    st.metric("ROC-AUC", f"{artifact.get('test_roc_auc', 0)*100:.1f}%")
     st.markdown("---")
     st.info(
         "Aplikasi ini membantu bagian akademik & dosen wali mendeteksi risiko "
@@ -148,7 +163,7 @@ with st.sidebar:
 
 st.title("Student Dropout Prediction & Early Warning System")
 st.write(
-    "Prediksi status akademik siswa (**Dropout**, **Enrolled**, atau **Graduate**) "
+    "Prediksi potensi status akhir siswa (**Dropout** vs **Graduate**) "
     "untuk mendukung intervensi dini di **Jaya Jaya Institut**."
 )
 
@@ -289,19 +304,19 @@ with tab1:
         input_df = pd.DataFrame([default_row])[raw_columns]
         input_feat = add_engineered_features(input_df)[feature_columns]
 
-        pred_status = model.predict(input_feat)[0]
+        pred_code = int(model.predict(input_feat)[0])
+        pred_status = "Dropout" if pred_code == 1 else "Graduate"
         proba = model.predict_proba(input_feat)[0]
-        proba_dict = dict(zip(classes, proba))
-        dropout_risk = proba_dict.get("Dropout", 0.0) * 100
+        graduate_prob = float(proba[0]) * 100
+        dropout_risk = float(proba[1]) * 100
 
         st.markdown("---")
         st.subheader("Hasil Prediksi")
 
-        res_c1, res_c2, res_c3, res_c4 = st.columns(4)
+        res_c1, res_c2, res_c3 = st.columns(3)
         res_c1.metric("Prediksi Status", pred_status)
         res_c2.metric("Risiko Dropout", f"{dropout_risk:.1f}%")
-        res_c3.metric("Peluang Enrolled", f"{proba_dict.get('Enrolled', 0)*100:.1f}%")
-        res_c4.metric("Peluang Graduate", f"{proba_dict.get('Graduate', 0)*100:.1f}%")
+        res_c3.metric("Peluang Graduate", f"{graduate_prob:.1f}%")
 
         if pred_status == "Dropout" or dropout_risk >= 50:
             st.error(
@@ -335,13 +350,13 @@ with tab2:
                 st.error(f"Kolom berikut tidak ditemukan di file CSV: {missing_cols}")
             else:
                 batch_feat = add_engineered_features(batch_df[raw_columns])[feature_columns]
-                preds = model.predict(batch_feat)
-                probas = model.predict_proba(batch_feat)
-                dropout_idx = classes.index("Dropout")
+                pred_codes = model.predict(batch_feat)
+                preds = np.where(pred_codes == 1, "Dropout", "Graduate")
+                dropout_probas = model.predict_proba(batch_feat)[:, 1]
 
                 result_df = batch_df.copy()
                 result_df["Predicted_Status"] = preds
-                result_df["Dropout_Probability_%"] = (probas[:, dropout_idx] * 100).round(2)
+                result_df["Dropout_Probability_%"] = (dropout_probas * 100).round(2)
 
                 high_risk = (result_df["Dropout_Probability_%"] >= 50).sum()
                 m1, m2, m3 = st.columns(3)
